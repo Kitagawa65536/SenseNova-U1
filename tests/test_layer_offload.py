@@ -53,6 +53,24 @@ class _HookableTwoBranchLayer(_TwoBranchLayer):
 
 
 class LayerOffloadPartitionTest(unittest.TestCase):
+    def test_partition_recognizes_branch_pairs_inside_dynamic_lora_wrapper(self) -> None:
+        from sensenova_u1.utils.lora import DynamicLoRALinear
+
+        layer = _TwoBranchLayer()
+        layer.self_attn.q_proj_mot_gen = DynamicLoRALinear(
+            layer.self_attn.q_proj_mot_gen,
+            torch.ones(2, 4),
+            torch.ones(4, 2),
+            alpha=2.0,
+        )
+
+        groups = _partition_layer_tensor_names(layer)
+
+        self.assertEqual(groups["self_attn.q_proj.weight"], _GROUP_UNDERSTANDING)
+        self.assertEqual(groups["self_attn.q_proj_mot_gen.base_layer.weight"], _GROUP_GENERATION)
+        self.assertEqual(groups["self_attn.q_proj_mot_gen.lora_down"], _GROUP_GENERATION)
+        self.assertEqual(groups["self_attn.q_proj_mot_gen.lora_up"], _GROUP_GENERATION)
+
     def test_layer_store_reports_parameter_identity_as_managed(self) -> None:
         parameter = Mock()
         pinned = Mock()

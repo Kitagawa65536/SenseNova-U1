@@ -661,6 +661,21 @@ python examples/t2i/inference.py \
 
 `--gguf_checkpoint` and `--vram_mode` compose: a Q4 GGUF + `balanced` is the recommended setup for ~10–12 GB consumer cards.
 
+GGUF checkpoints also support LoRA through `--lora_path`. Because packed
+quantized weights cannot be modified in place, the loader keeps the GGUF base
+weight unchanged and evaluates the equivalent LoRA residual dynamically during
+each targeted linear forward. The adapter parameters participate in the same
+`--vram_mode` layer offload as their parent decoder layer.
+
+```bash
+python examples/editing/inference.py \
+  --model_path sensenova/SenseNova-U1.5-8B-MoT \
+  --gguf_checkpoint /path/to/SenseNova-U1.5-8B-MoT-Q8_0.gguf \
+  --lora_path /path/to/SenseNova-U1.5-8B-MoT-LoRA-8step.safetensors \
+  --image input.png --prompt "Change the jacket to bright yellow." \
+  --cfg_scale 1.0 --num_steps 8 --vram_mode fast --output edited.png
+```
+
 
 #### ⚡ Run with LightLLM + LightX2V (Recommended)
 

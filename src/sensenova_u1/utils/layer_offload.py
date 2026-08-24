@@ -204,6 +204,11 @@ def _partition_layer_tensor_names(layer: nn.Module) -> dict[str, str]:
     classified as shared, preserving the wrapper's general-purpose behaviour.
     """
     names = {name for name, _tensor in itertools.chain(layer.named_parameters(), layer.named_buffers())}
+    # DynamicLoRALinear wraps a target as ``target.base_layer.weight``. Use a
+    # logical view with that implementation detail removed when looking for
+    # understanding/generation branch pairs, while retaining the real names in
+    # the returned mapping used by the offload store.
+    logical_names = {name.replace(".base_layer.", ".") for name in names}
     groups: dict[str, str] = {}
     for name in names:
         parts = name.split(".")
@@ -215,7 +220,7 @@ def _partition_layer_tensor_names(layer: nn.Module) -> dict[str, str]:
         for idx in range(len(parts) - 1):
             candidate = parts.copy()
             candidate[idx] = f"{candidate[idx]}_mot_gen"
-            if ".".join(candidate) in names:
+            if ".".join(candidate) in logical_names:
                 has_generation_pair = True
                 break
         groups[name] = _GROUP_UNDERSTANDING if has_generation_pair else _GROUP_SHARED
