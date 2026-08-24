@@ -5,6 +5,21 @@ import math
 from functools import lru_cache
 
 from torch.utils.checkpoint import checkpoint
+
+
+def _linear_compute_dtype(module: nn.Module) -> torch.dtype:
+    """Return the arithmetic dtype of dense or packed-quantized linear layers.
+
+    A GGUFLinear weight is a packed byte tensor, so ``weight.dtype`` describes
+    storage rather than the dtype accepted by its matrix multiplication.
+    Diffusers exposes the latter as ``compute_dtype``.
+    """
+    compute_dtype = getattr(module, "compute_dtype", None)
+    if compute_dtype is None:
+        compute_dtype = getattr(getattr(module, "base_layer", None), "compute_dtype", None)
+    return compute_dtype or module.weight.dtype
+
+
 def modulate(x, shift, scale=None):
     if shift is None:
         return x * (1 + scale)
@@ -56,7 +71,7 @@ class TimestepEmbedder(nn.Module):
 
     def forward(self, t):
         t_freq = self.timestep_embedding(t, self.frequency_embedding_size)
-        t_emb = self.mlp(t_freq.to(self.mlp[0].weight.dtype))
+        t_emb = self.mlp(t_freq.to(_linear_compute_dtype(self.mlp[0])))
         return t_emb
 
 class ResBlock(nn.Module):
@@ -170,7 +185,7 @@ class FlowMatchingHead(nn.Module):
 
     @property
     def dtype(self):
-        return self.net.input_proj.weight.dtype
+        return _linear_compute_dtype(self.net.input_proj)
 
     @property
     def device(self):

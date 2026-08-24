@@ -78,6 +78,10 @@ class DynamicLoRALinear(nn.Module):
     def bias(self) -> torch.Tensor | None:
         return getattr(self.base_layer, "bias", None)
 
+    @property
+    def compute_dtype(self) -> torch.dtype:
+        return getattr(self.base_layer, "compute_dtype", None) or self.lora_down.dtype
+
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         base_output = self.base_layer(inputs)
         lora_input = inputs.to(dtype=self.lora_down.dtype)

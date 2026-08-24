@@ -5,6 +5,7 @@ import torch
 from torch import nn
 
 from sensenova_u1.utils.lora import DynamicLoRALinear, load_and_merge_lora_weight
+from sensenova_u1.models.neo_unify.modeling_fm_modules import _linear_compute_dtype
 
 
 class GGUFLinear(nn.Linear):
@@ -21,6 +22,13 @@ def _comfy_lora(path: str, down: torch.Tensor, up: torch.Tensor, alpha: float) -
 
 
 class DynamicGGUFLoRATest(unittest.TestCase):
+    def test_quantized_storage_dtype_is_not_used_as_compute_dtype(self) -> None:
+        module = nn.Module()
+        module.weight = nn.Parameter(torch.zeros(2, 2, dtype=torch.uint8), requires_grad=False)
+        module.compute_dtype = torch.bfloat16
+
+        self.assertEqual(_linear_compute_dtype(module), torch.bfloat16)
+
     def test_gguf_lora_adds_runtime_residual_without_modifying_base_weight(self) -> None:
         model = nn.Module()
         model.proj = GGUFLinear(3, 2, bias=False)
